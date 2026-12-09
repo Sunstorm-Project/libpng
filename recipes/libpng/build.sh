@@ -9,23 +9,22 @@ build_libpng() {
     rm -rf "$dest" "${WORK}/libpng-${VERSION}"
 
     # libpng depends on zlib
-    ensure_deps libpng
+    ensure_deps libpng || return 1
 
-    download "${URL}" "${SOURCES}/libpng-${VERSION}.tar.gz"
-    verify_sha256 "${SOURCES}/libpng-${VERSION}.tar.gz" "${SHA256}"
-    cd "$WORK" && tar xf "${SOURCES}/libpng-${VERSION}.tar.gz"
+    download "${URL}" "${SOURCES}/libpng-${VERSION}.tar.gz" || return 1
+    verify_sha256 "${SOURCES}/libpng-${VERSION}.tar.gz" "${SHA256}" || return 1
+    tar -xf "${SOURCES}/libpng-${VERSION}.tar.gz" -C "$WORK" || return 1
 
     std_cross_build libpng "${WORK}/libpng-${VERSION}" "$dest" \
         --disable-static \
-        --with-zlib-prefix="${SYSROOT}${PREFIX}"
+        --with-zlib-prefix="${SYSROOT}${PREFIX}" || return 1
 
-    # Stage headers and libs for downstream
-    cp -rP "${dest}${PREFIX}/lib"/libpng*.so* "${SYSROOT}${PREFIX}/lib/" 2>/dev/null || true
-    cp -rP "${dest}${PREFIX}/lib"/libpng*.a   "${SYSROOT}${PREFIX}/lib/" 2>/dev/null || true
-    cp -r  "${dest}${PREFIX}/include"/* "${SYSROOT}${PREFIX}/include/" 2>/dev/null || true
-    mkdir -p "${SYSROOT}${PREFIX}/lib/pkgconfig"
-    cp "${dest}${PREFIX}/lib/pkgconfig"/libpng*.pc \
-        "${SYSROOT}${PREFIX}/lib/pkgconfig/" 2>/dev/null || true
+    # Stage headers, libraries and pkg-config files for downstream builds.
+    local sysroot_prefix="${SYSROOT}${PREFIX}"
+    mkdir -p "${sysroot_prefix}/include" "${sysroot_prefix}/lib/pkgconfig" || return 1
+    cp -pP "${dest}${PREFIX}/lib"/libpng*.so* "${sysroot_prefix}/lib/" || return 1
+    cp -pRP "${dest}${PREFIX}/include/"* "${sysroot_prefix}/include/" || return 1
+    cp -pP "${dest}${PREFIX}/lib/pkgconfig"/libpng*.pc "${sysroot_prefix}/lib/pkgconfig/" || return 1
 
     pkg_staging "${PKG_CODE}" "${VERSION}" "${dest}" "${PACKAGES_DIR}/libpng"
 }
